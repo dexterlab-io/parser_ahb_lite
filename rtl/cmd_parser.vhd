@@ -99,6 +99,7 @@ architecture rtl of cmd_parser is
 		cmd_lock   => '0',
 		cmd_cache  => (others => '0'),
 		cmd_qos    => (others => '0'),
+        cmd_region => (others => '0'),
 		cmd_err_code => (others => '0')
 	);
 
@@ -970,6 +971,7 @@ begin
 		s_cmd_out.cmd_lock    <= s_atomic;
 		s_cmd_out.cmd_cache   <= (others => '0');
 		s_cmd_out.cmd_qos     <= (others => '0');
+		s_cmd_out.cmd_region  <= (others => '0');
 
 		-- ⭐ default: nessun errore atteso
 		s_cmd_out.cmd_err_code <= (others => '0');

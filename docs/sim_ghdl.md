@@ -2,7 +2,7 @@
 
 DexterLab AHB-LITE Backend
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document describes the recommended GHDL simulation workflow for the DexterLab AHB-LITE backend.
 
@@ -16,6 +16,8 @@ It covers:
 - Regression testing
 
 The guide assumes a standard DexterLab project structure and a GHDL-based verification environment.
+
+Version 1.1.0 reflects the current parser-driven AHB-LITE execution architecture and its standardized multibeat transfer model.
 
 ---
 
@@ -128,9 +130,7 @@ Using:
 
 ```bash
 ghdl -a
-
 ghdl -e
-
 ghdl -r
 ```
 
@@ -149,49 +149,50 @@ ghdl -a --std=08 src/*.vhd
 Purpose:
 
 ```text
-Syntax*Verification
+Syntax Verification
 
-Dependency Resolutio*
+Dependency Resolution
 
 Library Creation
 ```
 
-Analysis m*st complete successfully before el*boration.
+Analysis must complete successfully before elaboration.
 
 ---
 
 # 5. Elaboration
 
-*laborate*the simulation top-level.
-
-*xample:
-
-```bash
-ghdl -e --*td=08 tb_cmd_ahb_lite*```
-
-Purpose:
-
-```text
-Design Link*ng
-
-Hierarchy Validation
-
-Simulati*n Preparation
-```
-
----
-
-# 6.*Simulation Execution
-
-Run the simu*ation.
+Elaborate the simulation top-level.
 
 Example:
 
 ```bash
-ghdl -r*--std=08 tb_cmd_ahb_l*te
+ghdl -e --std=08 tb_cmd_ahb_lite
 ```
 
-Simulation should validate*
+Purpose:
+
+```text
+Design Linking
+
+Hierarchy Validation
+
+Simulation Preparation
+```
+
+---
+
+# 6. Simulation Execution
+
+Run the simulation.
+
+Example:
+
+```bash
+ghdl -r --std=08 tb_cmd_ahb_lite
+```
+
+Simulation should validate:
 
 ```text
 READ
@@ -200,432 +201,442 @@ WRITE
 
 CHECK
 
-BURS* Operations
+BURST Operations
 
 FIFO Operations
 
-WRAP*Operations
+WRAP Operations
 
-Error Reporting*
+Error Reporting
+
 Timeout Handling
 ```
 
 ---
 
-# 7* Waveform Generation
+# 7. Waveform Generation
 
-Generate wav*form files for post*simulation inspection.
+Generate waveform files for post-simulation inspection.
 
-GHW format*
+GHW format:
 
 ```bash
-ghdl -r --std=08 tb*cmd_ahb_lite --wave=waves*ghw
+ghdl -r --std=08 tb_cmd_ahb_lite --wave=waves.ghw
 ```
 
 VCD format:
 
-*``bash
-ghdl -r --std=*8 tb_cmd_ahb_lite --v*d=waves.vcd
+```bash
+ghdl -r --std=08 tb_cmd_ahb_lite --vcd=waves.vcd
 ```
 
-Generated files m*y be opened using*
+Generated files may be opened using:
 
-```*ext
+```text
 GTKWave
 
 Vivado Wave Viewer
 
-*CD-Compatible*Tools
+VCD-Compatible Tools
 ```
 
 ---
 
-# 8. Recommended*Signals
+# 8. Recommended Signals
 
 Command interface:
 
-```te*t
-*alid
+```text
+valid
 
 ready
 
 cmd
 ```
 
-Response int*rface:
+Response interface:
 
 ```text
 rsp_valid
 
-rsp_dat*
+rsp_data
 
 rsp_err_valid
 
 rsp_err_code
 
-rsp*err*addr
+rsp_err_addr
 
 rsp_err_beat
 
-rsp_err_id*
+rsp_err_id
+
 rsp_end_cmd
 ```
 
-AHB-L*TE interface:
+AHB-LITE interface:
 
 ```text
 HADDR
 
-HT*ANS
+HTRANS
 
 HWRITE
 
 HSIZE
 
-HP*OT
+HPROT
 
 HWDATA
 
 HRDATA
 
-H*EADY
+HREADY
 
 HRESP
 ```
 
 ---
 
-# *. Single Transfer Verification
+# 9. Single Transfer Verification
 
-Va*idate:
+Validate:
 
-*``text
+```text
 READ
 
 WRITE
 
 CHECK
-``*
+```
 
 Verify:
 
 ```text
-H*DDR
+HADDR
 
 HTRANS
 
 HRDATA
 
-H*DATA
+HWDATA
 
 rsp_valid
 
 rsp_end_cmd
 ```
 
-*xpected HTRANS:
+Expected HTRANS:
 
-*``text
+```text
 NONSEQ
 ```
 
-for each transa*tion.
+for each transaction.
 
 ---
 
-#*10. BURST Verification
+# 10. BURST Verification
 
-Commands*
+Commands:
 
 ```text
 BURST_READ
 
-BURST*WRITE
+BURST_WRITE
 
 BURST_CHECK
 ```
 
-Example*address sequence:
-
-```text
-Addr0
-
-*ddr*
-
-Addr2
-
-Addr3
-```
-
-*xpected HTRANS:
-
-```text
-*eat 0 -> NONSEQ
-
-Beat 1*-> SEQ
-
-Beat 2 -> SEQ*
-Beat 3 -> SEQ
-```
-
-*erify:
-
-```text
-Address*Progression
-
-Beat Count
-
-Transfer *rdering
-
-*ompletion Behavior
-```
-
----
-
-# 11.*FIFO Verification
-
-Commands:
-
-```t*xt
-FIFO_READ*
-FIFO_WRITE
-
-FIFO_CHECK
-```
-
-Expec*ed parser-generated address stream*
-
-```text
-A
-
-A
-
-A
-
-A
-```
-
-Expected*transfer*pattern:
-
-```text
-NONSEQ
-
-SEQ
-
-*EQ
-
-SEQ
-```
-
-Verify:
-
-```text
-Cons*ant Address Behavior
-
-Transfer Com*letion
-
-Response Correct*ess
-```
-
----
-
-# 12. WR*P Verification
-
-Commands:
-
-```text*WRAP_READ
-
-WRAP_WRITE
-
-WRAP_CHECK
-*``
-
-Example address sequence*
+Example address sequence:
 
 ```text
 Addr0
 
 Addr1
 
-*ddr2
+Addr2
 
 Addr3
-
-Wrap
-
-Addr0*```
+```
 
 Expected HTRANS:
 
-```text*NONSEQ
+```text
+Beat 0 -> NONSEQ
 
-SEQ
+Beat 1 -> SEQ
 
-SEQ
+Beat 2 -> SEQ
 
-SEQ
-
-*..
+Beat 3 -> SEQ
 ```
 
 Verify:
 
 ```text
-Wrap Prog*ess*on
+Address Progression
+
+Parser Ownership Verification
+
+Beat Count
 
 Transfer Ordering
 
-Command*Completion
+Completion Behavior
 ```
 
 ---
 
-# 13. Wait*State Validation
+# 11. FIFO Verification
 
-The AHB-LITE bac*end supports*wait states on every beat.
+Commands:
 
-Exampl*:
+```text
+FIFO_READ
 
-```text*Beat 0
+FIFO_WRITE
 
+FIFO_CHECK
+```
+
+Expected parser-generated address stream:
+
+```text
+A
+
+A
+
+A
+
+A
+```
+
+Expected transfer pattern:
+
+```text
+NONSEQ
+
+SEQ
+
+SEQ
+
+SEQ
+```
+
+Verify:
+
+```text
+Constant Address Behavior
+
+Transfer Completion
+
+Response Correctness
+```
+
+FIFO semantics originate from the Parser.
+
+---
+
+# 12. WRAP Verification
+
+Commands:
+
+```text
+WRAP_READ
+
+WRAP_WRITE
+
+WRAP_CHECK
+```
+
+Example address sequence:
+
+```text
+Addr0
+
+Addr1
+
+Addr2
+
+Addr3
+
+Wrap
+
+Addr0
+```
+
+Expected HTRANS:
+
+```text
+NONSEQ
+
+SEQ
+
+SEQ
+
+SEQ
+
+...
+```
+
+Verify:
+
+```text
+Wrap Progression
+
+Transfer Ordering
+
+Command Completion
+```
+
+The backend must execute the supplied sequence without modification.
+
+---
+
+# 13. Wait-State Validation
+
+The AHB-LITE backend supports wait states on every beat.
+
+Example:
+
+```text
+Beat 0
 HREADY = 1
 
-
-*eat 1
-
+Beat 1
 HREADY = 0
 
-
 Beat 1 Retry
-
-*READY = 1
-
+HREADY = 1
 
 Beat 2
-
-HREADY = 0*
+HREADY = 0
 
 Beat 2 Retry
-
 HREADY = 1
 ```
 
-Ve*ify:
+Verify:
 
 ```text
-Per-Beat Stall Handl*ng
+Per-Beat Stall Handling
 
 Transfer Recovery
 
-Beat Tracki*g
+Per-Beat Completion Tracking
+
+Beat Tracking
 
 Response Timing
 ```
 
 ---
 
-# 14.*HTRANS Verification
+# 14. HTRANS Verification
 
-A key archite*tural characteristic is:
+A key architectural characteristic is:
 
 ```text
-*ingle Transfer
+Single Transfer
 
     NONSEQ
 ```
 
-an*:
+and:
 
 ```text
 Multibeat Transfer
 
-   *NONSEQ
-
+    NONSEQ
     SEQ
-
     SEQ
-
     SEQ
-*    ...
+    ...
 ```
 
-Verification should c*nfirm:
+Verification should confirm:
 
 ```text
-Correct First Beat*
+Correct First Beat
+
 Correct Subsequent Beats
 
-No Miss*ng SEQ Transfers
+No Missing SEQ Transfers
 ```
 
 ---
 
-# 15. A*dress Ownership Verification
+# 15. Address Ownership Verification
 
-The *arser owns all address progression*
+The Parser owns all address progression.
 
-Verify that the backend executes*
+Verify that the backend executes:
 
 ```text
 Incrementing Sequences
 
-*IFO Sequences
+FIFO Sequences
 
 WRAP Sequences
 ```
-*exactly as received.
 
-The backend *ust not generate additional addres*es.
+exactly as received.
+
+The backend must not generate additional addresses.
 
 ---
 
-# 16. Timeout Validation*
-The backend includes a global tim*out supervisor.
+# 16. Timeout Validation
 
-Recommended tests*
+The backend includes a global timeout supervisor.
+
+Recommended tests:
 
 ```text
 Permanent HREADY Stall
 
-*lave Non-Responsiveness
+Slave Non-Responsiveness
 
-Infinite *ait-State Conditions
+Infinite Wait-State Conditions
+
+Multibeat Progress Stalls
 ```
 
-Expected*result:
+Expected result:
 
 ```text
 TIMEOUT
 ```
 
-repo*ted through:
+reported through:
 
 ```text
-rsp_err_vali*
+rsp_err_valid
 
 rsp_err_code
 ```
 
-and completed *hrough:
+and completed through:
 
 ```text
 rsp_end_cmd
 ```
 
-*--
+---
 
 # 17. Error Injection
 
-Recomme*ded error scenarios:
+Recommended error scenarios:
 
 ```text
-SLVE*R
+SLVERR
 
 TIMEOUT
 
 BOUNDARY_ERR
 
-BURST_ER*
+BURST_ERR
 
 PROT_ERR
 
@@ -633,150 +644,161 @@ WSTRB_ERR
 
 ID_ERR
 ```
-*Verify:
+
+Verify:
 
 ```text
 rsp_err_valid
 
-rs*_err_code
+rsp_err_code
 
 rsp_err_addr
 
-rsp_err_b*at
+rsp_err_beat
 
 rsp_err_id
 ```
 
 ---
 
-# 18. Reg*ession Testing
+# 18. Regression Testing
 
-A recommended*regression suite should include:
+A recommended regression suite should include:
 
-*``text
+```text
 READ
 
 WRITE
 
 CHECK
 
-BURST L*ngth =*4
+BURST Length = 4
 
 BURST Length = 8
 
-*URST Length = 16
+BURST Length = 16
 
-BURST Length*= 31
+BURST Length = 31
 
 FIFO Operations
 
-WRAP Operat*ons*
+WRAP Operations
+
+Address Ownership Validation
+
 Wait-State Scenarios
 
-Timeout Sc*narios
+Timeout Scenarios
 
 Error Injection
 ```
 
-Each *egression run*should validate:
+Each regression run should validate:
 
 ```text
-Protocol*Compliance
+Protocol Compliance
 
 Command Semantics
 
-Res*onse Consistency
+Response Consistency
 
-Command*Completion
+Command Completion
 ```
 
 ---
 
-# 19. Debug*Recommendations
+# 19. Debug Recommendations
 
-Recommended debug*order:
+Recommended debug order:
 
 ```text
-READ*
+READ
+
 WRITE
 
 BURST
 
 FIFO
 
-WR*P
+WRAP
 
 Timeout
 
 Error Injection
-*``
+```
 
 First verify:
 
 ```text
 HTRANS
-*HADDR
+
+HADDR
 
 HREADY
 
-*RESP
+HRESP
 
 rsp_end_cmd
 ```
 
-before insp*cting internal implementation deta*ls.
+before inspecting internal implementation details.
 
 ---
 
-# *0. Related Documentation
+# 20. Related Documentation
 
 ```text
-*exterLab AHB-LITE Backend.md
+DexterLab AHB-LITE Backend.md
 
-Dext*rLab AHB-LITE Architecture.md
+DexterLab AHB-LITE Architecture.md
 
-Dex*er*ab AHB-LITE Architecture Diagrams.*d
+DexterLab AHB-LITE Architecture Diagrams.md
 
-DexterLab AHB-LITE Command Mapp*ng.md*
-DexterLab AHB-LITE Timing Specifi*ation.md
+DexterLab AHB-LITE Command Mapping.md
 
-DexterLab AHB-LITE Error*Model.md
+DexterLab AHB-LITE Timing Specification.md
 
-DexterLab AHB-LITE*Testbench Architecture.md
-*``
+DexterLab AHB-LITE Error Model.md
+
+DexterLab AHB-LITE Testbench Architecture.md
+```
 
 ---
 
 # 21. Summary
 
-G*DL provides a fast and determinist*c simulation environment for valid*ting the DexterLab AHB-LITE backen*.
+GHDL provides a fast and deterministic simulation environment for validating the DexterLab AHB-LITE backend.
 
-Recommended verification includ*s:
+Recommended verification includes:
 
 ```text
 Single Transfers
 
-BURS* Operations
+BURST Operations
 
 FIFO Operations
 
-WRAP*Operations
+WRAP Operations
 
-HT*ANS Generation
+HTRANS Generation
 
-Wait-State Handlin*
+Address Ownership Verification
+
+Wait-State Handling
 
 Timeout Detection
 
-Error Reporti*g
+Error Reporting
 
 Response Generation
 
-Command Co*pletion
+Command Completion
 ```
 
-together with wavefor* inspection and automated regressi*n testing.
+Version 1.1.0 validates the parser-driven AHB-LITE execution model and ensures that supplied address sequences are executed without backend-generated address modification.
+
+Together with waveform inspection and automated regression testing, GHDL provides complete validation coverage for the DexterLab AHB-LITE backend.
 
 ---
 
-# End of Document*
+# End of Document

@@ -2,7 +2,7 @@
 
 Release Notes
 
-Version: 1.0.0
+Version: 1.1.0
 
 Status:
 
@@ -23,6 +23,8 @@ The implementation supports the complete DexterLab command set, multibeat comman
 Unlike the AHB-FULL backend, the AHB-Lite backend does not implement HBURST-based burst classification.
 
 All multibeat operations are executed using standard AHB-Lite transfer sequencing with parser-generated address progression.
+
+Version 1.1.0 formalizes the parser-driven address generation model and standardized AHB-Lite transfer execution architecture used throughout the DexterLab ecosystem.
 
 ---
 
@@ -86,7 +88,9 @@ while remaining fully compliant with the AHB-Lite protocol model.
 
 Address sequencing is supplied by the DexterLab Parser.
 
-The backend does not generate burst addresses internally.
+The backend does not generate burst, FIFO, or WRAP addresses internally.
+
+The backend validates received address information but does not modify parser-generated address progression.
 
 Supported address modes include:
 
@@ -109,11 +113,13 @@ The backend supports wait states on any transfer.
 Characteristics:
 
 ```text
-Beat-by-Beat Progress Tracking
+Per-Beat Progress Tracking
 
 Per-Beat Acceptance
 
 Per-Beat Completion Handling
+
+Per-Beat Recovery
 ```
 
 Each beat advances only when accepted by the target slave.
@@ -154,6 +160,8 @@ Read Timeout Detection
 Write Timeout Detection
 
 Multibeat Timeout Detection
+
+Per-Beat Progress Monitoring
 
 Deterministic Error Reporting
 
@@ -228,6 +236,8 @@ Multibeat Transfers
 FIFO Operations
 
 WRAP Operations
+
+Address Ownership Verification
 
 Wait-State Handling
 
@@ -315,7 +325,11 @@ AHB-Lite Protocol Support
 
 Complete DexterLab Command Compatibility
 
-Parser-Generated Address Sequencing
+Parser-Generated Address Progression
+
+AHB-Lite NONSEQ / SEQ Execution
+
+Per-Beat Transfer Tracking
 
 Per-Beat Wait-State Handling
 
@@ -329,6 +343,8 @@ Simulation and Verification Infrastructure
 ```
 
 while maintaining protocol-compliant and deterministic AHB-Lite operation.
+
+Version 1.1.0 documents the stable parser-driven AHB-Lite architecture in which command semantics and address progression remain externally generated while the backend provides deterministic protocol execution, timeout supervision, validation, and response handling.
 
 ---
 

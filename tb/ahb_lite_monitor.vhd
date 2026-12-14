@@ -7,7 +7,7 @@
 -- ======================================================================
 --  File: ahb_lite_monitor.vhd
 --  Author: Dexter
---  Date: 2026-11-19
+--  Date: 2026-12-12
 --  Version: 1.0
 -- ======================================================================
 
@@ -30,7 +30,7 @@ entity ahb_lite_monitor is
         resetn   : in std_logic;
 
         ------------------------------------------------------------------
-        -- AHB FULL - ADDRESS PHASE
+        -- AHB LITE - ADDRESS PHASE
         ------------------------------------------------------------------
         haddr    : in std_logic_vector(C_ADDR_WIDTH-1 downto 0);
         htrans   : in std_logic_vector(1 downto 0);   -- IDLE, NONSEQ, SEQ
@@ -39,20 +39,20 @@ entity ahb_lite_monitor is
         hprot    : in std_logic_vector(3 downto 0);   -- cmd_prot
 
         ------------------------------------------------------------------
-        -- AHB FULL - WRITE DATA PHASE
+        -- AHB LITE - WRITE DATA PHASE
         ------------------------------------------------------------------
         hwdata   : in std_logic_vector(C_DATA_WIDTH-1 downto 0);
 
         ------------------------------------------------------------------
-        -- AHB FULL - READ DATA PHASE
+        -- AHB LITE - READ DATA PHASE
         ------------------------------------------------------------------
         hrdata   : in std_logic_vector(C_DATA_WIDTH-1 downto 0);
 
         ------------------------------------------------------------------
-        -- AHB FULL - HANDSHAKE + RESPONSE
+        -- AHB LITE - HANDSHAKE + RESPONSE
         ------------------------------------------------------------------
-        hready   : in std_logic;	-- stall
-        hresp    : in std_logic		-- OKAY, ERROR
+        hready   : in std_logic;                      -- stall
+        hresp    : in std_logic                       -- OKAY, ERROR
     );
 end entity;
 
@@ -62,16 +62,25 @@ architecture rtl of ahb_lite_monitor is
     file f_out : text;
     signal file_opened : boolean := false;
 
-	type t_mon_state is (
-		IDLE,
-		WRITE_DATA,
-		READ_DATA
-	);
+    type t_mon_state is (
+        IDLE,
+        NONSEQ_STATE,
+        SEQ_STATE
+    );
 
-	signal mon_state : t_mon_state := IDLE;
+    signal mon_state_curr : t_mon_state := IDLE;
+    signal mon_state_next : t_mon_state := IDLE;
 
+	signal s_addr   : std_logic_vector(C_ADDR_WIDTH-1 downto 0);
+	signal s_write  : std_logic;
+	signal s_hsize  : std_logic_vector(2 downto 0);
+	signal s_hprot  : std_logic_vector(3 downto 0);
+
+    --------------------------------------------------------------------
     -- helper function: decode HTRANS
-    function htrans_to_string(h : std_logic_vector(1 downto 0)) return string is
+    --------------------------------------------------------------------
+    function htrans_to_string(h : std_logic_vector(1 downto 0))
+    return string is
     begin
         case h is
             when "00" => return "IDLE  ";
@@ -82,172 +91,318 @@ architecture rtl of ahb_lite_monitor is
         end case;
     end function;
 
+    --------------------------------------------------------------------
     -- helper function: decode HRESP
-    function hresp_to_string(r : std_logic) return string is
-    begin
-        case r is
-            when '0' => return "OKAY ";
-            when '1' => return "ERROR";  -- in molti design AHB-Lite solo OKAY/ERROR
-            when others => return "UNKNOWN";
-        end case;
-    end function;
+    --------------------------------------------------------------------
+	function hresp_to_string(
+		r : std_logic)
+	return string is
+	begin
+
+		if r = '0' then
+			return "OKAY ";
+		else
+			return "ERROR";
+		end if;
+
+	end function;
 
 begin
 
     --------------------------------------------------------------------
-    -- Apertura file
+    -- FILE OPEN
     --------------------------------------------------------------------
     open_file_proc : process(clk, resetn)
         variable l : line;
     begin
-		if resetn = '0' then
-			if file_opened then
-				file_close(f_out);
-				file_opened <= false;
-			end if;
-		elsif rising_edge(clk) then
+
+        if resetn = '0' then
+
+            if file_opened then
+                file_close(f_out);
+                file_opened <= false;
+            end if;
+
+        elsif rising_edge(clk) then
+
             if not file_opened then
+
                 file_open(f_out, g_ahb_monitor_out, write_mode);
                 file_opened <= true;
 
-                write(l, string'("### AHB FULL MONITOR START ###"));
-                writeline(f_out, l);
+                write(l,string'("### AHB FULL MONITOR START ###"));
+                writeline(f_out,l);
+
             end if;
+
         end if;
+
     end process;
 
+    --------------------------------------------------------------------
+    -- FSM COMBINATORIA
+    --------------------------------------------------------------------
+    fsm_comb_proc : process(
+        mon_state_curr,
+        hready,
+        htrans
+    )
+    begin
+
+        mon_state_next <= mon_state_curr;
+
+        case mon_state_curr is
+
+            ------------------------------------------------------------
+            -- IDLE
+            ------------------------------------------------------------
+            when IDLE =>
+
+                if hready='1' and htrans="10" then
+                    mon_state_next <= NONSEQ_STATE;
+                end if;
+
+            ------------------------------------------------------------
+            -- NONSEQ
+            ------------------------------------------------------------
+            when NONSEQ_STATE =>
+
+                if hready='1' then
+
+                    if htrans="11" then
+                        mon_state_next <= SEQ_STATE;
+
+                    elsif htrans="00" then
+                        mon_state_next <= IDLE;
+
+                    end if;
+
+                end if;
+
+            ------------------------------------------------------------
+            -- SEQ
+            ------------------------------------------------------------
+            when SEQ_STATE =>
+
+                if hready='1' then
+
+                    if htrans="00" then
+                        mon_state_next <= IDLE;
+
+                    else
+                        mon_state_next <= SEQ_STATE;
+                    end if;
+
+                end if;
+
+        end case;
+
+    end process;
 
     --------------------------------------------------------------------
-    -- Monitor AHB FULL
+    -- FSM SEQUENZIALE + LOGGER
     --------------------------------------------------------------------
-	monitor_proc : process(clk, resetn)
+    monitor_proc : process(clk, resetn)
 
-		variable l : line;
+        variable l : line;
 
-	begin
+    begin
 
-		if resetn = '0' then
-			null;
-		elsif rising_edge(clk) then
+        if resetn = '0' then
 
-			if file_opened then
+            mon_state_curr <= IDLE;
 
-				case mon_state is
+            s_addr   <= (others => '0');
+            s_write  <= '0';
+            s_hsize  <= (others => '0');
+            s_hprot  <= (others => '0');
 
-					------------------------------------------------------
-					-- IDLE
-					------------------------------------------------------
-					when IDLE =>
+        elsif rising_edge(clk) then
 
-						--------------------------------------------------
-						-- WRITE
-						--------------------------------------------------
-						if hready='1' and htrans="10" and hwrite='1' then
+            mon_state_curr <= mon_state_next;
 
-							write(l, "[" & time'image(now) & "] ");
-							write(l, string'("AHB "));
-							write(l, string'(htrans_to_string(htrans)));
-							write(l, string'(" WRITE ADDR="));
-							write(l, slv_to_hex(haddr));
+            if file_opened then
 
-							write(l, string'("  HSIZE="));
-							write(l, integer'image(to_integer(unsigned(hsize))));
+                --------------------------------------------------------
+                -- CAPTURE INDIRIZZO IN INGRESSO A NONSEQ
+                --------------------------------------------------------
+                if mon_state_curr = IDLE and
+                   mon_state_next = NONSEQ_STATE then
 
-							write(l, string'(" HPROT="));
-							write(l, slv_to_hex(hprot));
+                    s_addr   <= haddr;
+                    s_write  <= hwrite;
+                    s_hsize  <= hsize;
+                    s_hprot  <= hprot;
 
-							writeline(f_out, l);
+                end if;
 
-							mon_state <= WRITE_DATA;
+                --------------------------------------------------------
+                -- NONSEQ -> SEQ
+                -- stampa il primo beat burst
+                --------------------------------------------------------
+                if mon_state_curr = NONSEQ_STATE and
+                   mon_state_next = SEQ_STATE then
 
-						--------------------------------------------------
-						-- READ REQUEST
-						--------------------------------------------------
-						elsif hready='1' and htrans="10" and hwrite='0' then
+                    write(l, "[" & time'image(now) & "] ");
+                    write(l, string'("AHB NONSEQ"));
 
-							write(l, "[" & time'image(now) & "] ");
-							write(l, string'("AHB "));
-							write(l, string'(htrans_to_string(htrans)));
-							write(l, string'(" READ  ADDR="));
-							write(l, slv_to_hex(haddr));
+                    if s_write='1' then
 
-							write(l, string'("  HSIZE="));
-							write(l, integer'image(to_integer(unsigned(hsize))));
+                        write(l, string'(" WRITE ADDR="));
+                        write(l, slv_to_hex(s_addr));
 
-							write(l, string'(" HPROT="));
-							write(l, slv_to_hex(hprot));
+                        write(l, string'(" WDATA="));
+                        write(l, slv_to_hex(hwdata));
 
-							writeline(f_out, l);
+                    else
 
-							mon_state <= READ_DATA;
+                        write(l, string'(" READ  ADDR="));
+                        write(l, slv_to_hex(s_addr));
 
-						end if;
+                        write(l, string'(" RDATA="));
+                        write(l, slv_to_hex(hrdata));
 
-					when WRITE_DATA =>
+                    end if;
 
-						if hready='1' and htrans="11" and hwrite='1' then
+                    write(l, string'(" HSIZE="));
+                    write(l, integer'image(to_integer(unsigned(s_hsize))));
 
-							write(l, "[" & time'image(now) & "] ");
-							write(l, string'("AHB "));
-							write(l, string'(htrans_to_string(htrans)));
-							write(l, string'(" WRITE ADDR="));
-							write(l, slv_to_hex(haddr));
+                    write(l, string'(" HPROT="));
+                    write(l, slv_to_hex(s_hprot));
 
-							write(l, string'(" WDATA="));
-							write(l, slv_to_hex(hwdata));
+                    write(l, string'(" HRESP="));
+                    write(l, string'(hresp_to_string(hresp)));
 
-							write(l, string'(" HRESP="));
-							write(l, string'(hresp_to_string(hresp)));
-							writeline(f_out, l);
+                    writeline(f_out,l);
 
-						elsif hready='1' and htrans="00" then
+                    s_addr   <= haddr;
+                    s_write  <= hwrite;
+                    s_hsize  <= hsize;
+                    s_hprot  <= hprot;
 
-							mon_state <= IDLE;
+                end if;
 
-						elsif htrans="01" then
+                --------------------------------------------------------
+                -- NONSEQ -> IDLE
+                -- SINGLE
+                --------------------------------------------------------
+                if mon_state_curr = NONSEQ_STATE and
+                   mon_state_next = IDLE then
 
-							-- BUSY
-							null;
+                    write(l, "[" & time'image(now) & "] ");
+                    write(l, string'("AHB NONSEQ"));
 
-						end if;
+                    if s_write='1' then
 
-					------------------------------------------------------
-					-- WAIT_READ_RESP
-					------------------------------------------------------
-					when READ_DATA =>
+                        write(l, string'(" WRITE ADDR="));
+                        write(l, slv_to_hex(s_addr));
 
-						if hready='1' and htrans="11" and hwrite='0' then
+                        write(l, string'(" WDATA="));
+                        write(l, slv_to_hex(hwdata));
 
-							write(l, "[" & time'image(now) & "] ");
-							write(l, string'("AHB "));
-							write(l, string'(htrans_to_string(htrans)));
-							write(l, string'("  READ ADDR="));
-							write(l, slv_to_hex(haddr));
+                    else
 
-							write(l, string'(" RDATA="));
-							write(l, slv_to_hex(hrdata));
+                        write(l, string'(" READ  ADDR="));
+                        write(l, slv_to_hex(s_addr));
 
-							write(l, string'(" HRESP="));
-							write(l, string'(hresp_to_string(hresp)));
-							writeline(f_out, l);
+                        write(l, string'(" RDATA="));
+                        write(l, slv_to_hex(hrdata));
 
-						elsif hready='1' and htrans="00" then
+                    end if;
 
-							mon_state <= IDLE;
+                    write(l, string'(" HSIZE="));
+                    write(l, integer'image(to_integer(unsigned(s_hsize))));
 
-						elsif htrans="01" then
+                    write(l, string'(" HPROT="));
+                    write(l, slv_to_hex(s_hprot));
 
-							-- BUSY
-							null;
+                    write(l, string'(" HRESP="));
+                    write(l, string'(hresp_to_string(hresp)));
 
-						end if;
+                    writeline(f_out,l);
 
-					end case;
+                end if;
 
-			end if;
+                --------------------------------------------------------
+                -- SEQ -> SEQ
+                -- beat intermedi burst
+                --------------------------------------------------------
+                if mon_state_curr = SEQ_STATE and
+                   mon_state_next = SEQ_STATE then
 
-		end if;
+                    write(l, "[" & time'image(now) & "] ");
+                    write(l, string'("AHB SEQ   "));
 
-	end process;
+                    if s_write='1' then
+
+                        write(l, string'(" WRITE ADDR="));
+                        write(l, slv_to_hex(s_addr));
+
+                        write(l, string'(" WDATA="));
+                        write(l, slv_to_hex(hwdata));
+
+                    else
+
+                        write(l, string'(" READ  ADDR="));
+                        write(l, slv_to_hex(s_addr));
+
+                        write(l, string'(" RDATA="));
+                        write(l, slv_to_hex(hrdata));
+
+                    end if;
+
+                    write(l, string'(" HRESP="));
+                    write(l, string'(hresp_to_string(hresp)));
+
+                    writeline(f_out,l);
+
+                    s_addr   <= haddr;
+                    s_write  <= hwrite;
+                    s_hsize  <= hsize;
+                    s_hprot  <= hprot;
+
+                end if;
+
+                --------------------------------------------------------
+                -- SEQ -> IDLE
+                -- ultimo beat burst
+                --------------------------------------------------------
+                if mon_state_curr = SEQ_STATE and
+                   mon_state_next = IDLE then
+
+                    write(l, "[" & time'image(now) & "] ");
+                    write(l, string'("AHB SEQ   "));
+
+                    if s_write='1' then
+
+                        write(l, string'(" WRITE ADDR="));
+                        write(l, slv_to_hex(s_addr));
+
+                        write(l, string'(" WDATA="));
+                        write(l, slv_to_hex(hwdata));
+
+                    else
+
+                        write(l, string'(" READ  ADDR="));
+                        write(l, slv_to_hex(s_addr));
+
+                        write(l, string'(" RDATA="));
+                        write(l, slv_to_hex(hrdata));
+
+                    end if;
+
+                    write(l, string'(" HRESP="));
+                    write(l, string'(hresp_to_string(hresp)));
+
+                    writeline(f_out,l);
+
+                end if;
+
+            end if;
+
+        end if;
+
+    end process;
+
 
 end architecture;

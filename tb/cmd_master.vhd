@@ -106,6 +106,7 @@ begin
 	cmd.cmd_lock			<= '0';
 	cmd.cmd_cache			<= (others => '0');
 	cmd.cmd_qos				<= (others => '0');
+	cmd.cmd_region			<= (others => '0');
 	cmd.cmd_err_code		<= (others => '0');
 
 

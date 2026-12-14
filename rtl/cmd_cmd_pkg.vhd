@@ -261,6 +261,7 @@ package cmd_cmd_pkg is
         cmd_lock      : std_logic;                    -- AXI Lock (AWLOCK/ARLOCK)
         cmd_cache     : std_logic_vector(3 downto 0); -- AXI Cache Attributes (AWCACHE/ARCACHE)
         cmd_qos       : std_logic_vector(3 downto 0); -- AXI QoS Attributes (AWQOS/ARQOS)
+        cmd_region    : std_logic_vector(3 downto 0); -- AXI Region Attributes (AWREGION/ARREGION)
 		cmd_err_code  : std_logic_vector(7 downto 0);
     end record;
 

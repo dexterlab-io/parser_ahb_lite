@@ -108,6 +108,7 @@ begin
 	s_cmd_clear.cmd_lock		<= '0';
 	s_cmd_clear.cmd_cache		<= (others => '0');
 	s_cmd_clear.cmd_qos			<= (others => '0');
+	s_cmd_clear.cmd_region		<= (others => '0');
 	s_cmd_clear.cmd_err_code	<= (others => '0');
 
 

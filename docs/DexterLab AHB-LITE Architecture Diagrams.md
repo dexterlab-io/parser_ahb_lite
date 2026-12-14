@@ -1,6 +1,6 @@
 # DexterLab AHB-LITE Architecture Diagrams
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document provides ASCII diagrams illustrating the internal structure and data flow of the DexterLab AHB-LITE backend.
 
@@ -17,6 +17,8 @@ DexterLab AHB-LITE Timing Specification.md
 ```
 
 The AHB-LITE backend translates DexterLab commands into protocol-compliant AHB-LITE transactions while preserving standard DexterLab command semantics.
+
+Version 1.1.0 reflects the current parser-driven AHB-LITE architecture and standardized multibeat transaction execution model.
 
 Unlike the AHB-FULL backend, the AHB-LITE backend does not implement HBURST-based burst classification and does not generate address sequences internally.
 
@@ -90,6 +92,8 @@ Timeout Handling
 Response Aggregation
 
 Command Completion
+
+Defensive Validation
 ```
 
 Address progression remains the responsibility of the Parser.
@@ -140,6 +144,8 @@ AHB-LITE Backend
 ```
 
 The backend executes the sequence exactly as received.
+
+The backend never modifies parser-generated address progression.
 
 ---
 
@@ -207,6 +213,8 @@ Response Aggregation
           v
 rsp_end_cmd
 ```
+
+Parser-Controlled Address Progression
 
 ---
 
@@ -380,6 +388,8 @@ Timeout Counter
 
 The timeout mechanism monitors all transfer types.
 
+Timeout supervision follows transfer-completion progress throughout multibeat execution.
+
 ---
 
 # 12. Response Architecture
@@ -445,6 +455,8 @@ Hardware FSMs
 
 Application-Specific Controllers
 ```
+
+The backend validates received command information but does not alter parser-generated address sequences.
 
 ---
 
@@ -541,6 +553,8 @@ Transaction Execution
 
 Parser-Generated Address Progression
 
+Defensive Validation
+
 Wait-State Handling
 
 Timeout Supervision
@@ -551,6 +565,8 @@ Command Completion
 ```
 
 while preserving compatibility with the complete DexterLab command architecture and protocol-compliant AHB-LITE operation.
+
+Version 1.1.0 preserves the parser-driven execution model used throughout the AHB-LITE backend architecture.
 
 ---
 

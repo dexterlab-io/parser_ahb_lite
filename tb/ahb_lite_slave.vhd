@@ -7,13 +7,14 @@
 -- ======================================================================
 --  File: ahb_lite_slave.vhd
 --  Author: Dexter
---  Date: 2026-11-19
+--  Date: 2026-12-12
 --  Version: 1.0
 -- ======================================================================
 
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+
 
 entity ahb_lite_slave is
     port (
@@ -51,6 +52,7 @@ architecture rtl of ahb_lite_slave is
 	signal s_addr				: std_logic_vector(31 downto 0) := (others => '0');
 	signal s_write				: std_logic := '0';
 	signal s_size				: std_logic_vector(2 downto 0) := (others => '0');
+	signal s_trans				: std_logic_vector(1 downto 0) := (others => '0');
 
 	signal s_dec_ram			: std_logic := '0';
 	signal s_dec_reg			: std_logic := '0';
@@ -64,9 +66,9 @@ architecture rtl of ahb_lite_slave is
 	signal s_is_fifo_in			: std_logic := '0';
 	signal s_is_fifo_out		: std_logic := '0';
 	signal s_is_test_error		: std_logic_vector(2 downto 0) := (others => '0');
+	signal s_is_dec_error		: std_logic := '0';
 
 	signal s_endpoint_error		: std_logic := '0';
-	signal s_first_beat			: std_logic;
 
 	-- REGISTRI
 	signal s_reg0				: std_logic_vector(31 downto 0) := (others => '0');
@@ -198,16 +200,19 @@ begin
 			s_addr				<= (others => '0');
 			s_write				<= '0';
 			s_size				<= (others => '0');
+			s_trans				<= (others => '0');
+
 
 			s_is_ram			<= '0';
 			s_is_reg			<= '0';
 			s_is_fifo_in		<= '0';
 			s_is_fifo_out		<= '0';
 			s_is_test_error		<= (others => '0');
-
-			s_first_beat		<= '0';
+			s_is_dec_error		<= '0';
 
 		elsif rising_edge(clk) then
+
+			s_trans <= htrans;
 
 			--------------------------------------------------------------
 			-- ADDRESS PHASE
@@ -222,16 +227,8 @@ begin
 				s_is_fifo_in		<= s_dec_fifo_in;
 				s_is_fifo_out		<= s_dec_fifo_out;
 				s_is_test_error		<= s_dec_test_error;
+				s_is_dec_error		<= s_dec_error;
 
-			end if;
-
-			--------------------------------------------------------------
-			-- FIRST WRITE BEAT
-			--------------------------------------------------------------
-			if htrans = "10" then
-				s_first_beat <= '1';
-			else
-				s_first_beat <= '0';
 			end if;
 
 		end if;
@@ -244,10 +241,14 @@ begin
 		s_is_reg,
 		s_is_fifo_in,
 		s_is_fifo_out,
+		s_is_test_error,
+		s_is_dec_error,
 		s_dec_ram,
 		s_dec_reg,
 		s_dec_fifo_in,
-		s_dec_fifo_out
+		s_dec_fifo_out,
+		s_dec_test_error,
+		s_dec_error
 	)
 	begin
 
@@ -268,8 +269,6 @@ begin
 		end if;
 
 	end process;
-
-
 
 	----------------------------------------------------------------------
     -- FSM stato
@@ -360,8 +359,8 @@ begin
 
 			if state_current = WR_BURST and s_is_reg = '1' then
 
-				if s_first_beat = '1' or htrans = "11" then
-					case haddr(4 downto 2) is
+				if s_trans = "10" or s_trans = "11" then
+					case s_addr(4 downto 2) is
 
 						when "000" =>
 							s_reg0 <= hwdata;
@@ -403,7 +402,7 @@ begin
 	----------------------------------------------------------------------
 	-- REGISTER BANK READ
 	----------------------------------------------------------------------
-	reg_read_proc : process(state_current, haddr,
+	reg_read_proc : process(state_current, s_addr,
 			s_reg0, s_reg1, s_reg2, s_reg3,
 			s_reg4, s_reg5, s_reg6, s_reg7)
 	begin
@@ -411,7 +410,7 @@ begin
 		s_reg_rdata <= (others => '0');
 
 		if state_current = RD_BURST then
-			case haddr(4 downto 2) is
+			case s_addr(4 downto 2) is
 
 				when "000" =>
 					s_reg_rdata <= s_reg0;
@@ -450,12 +449,12 @@ begin
 	-- RAM common signals
 	----------------------------------------------------------------------
 	ram_common_proc : process(
-		haddr,
+		s_addr,
 		hwdata,
 		s_ram_dout
 	)
 	begin
-		s_ram_addr  <= unsigned(haddr(11 downto 2));
+		s_ram_addr  <= unsigned(s_addr(11 downto 2));
 		s_ram_din   <= hwdata;
 		s_ram_rdata <= s_ram_dout;
 
@@ -466,11 +465,10 @@ begin
 	----------------------------------------------------------------------
 	ram_if_proc : process(
 		state_current,
-		htrans,
-		s_first_beat,
+		s_trans,
 		s_is_ram,
 		s_write,
-		haddr,
+		s_addr,
 		s_size
 	)
 	begin
@@ -481,7 +479,7 @@ begin
 
 		if state_current = WR_BURST and s_is_ram = '1' then
 
-			if s_first_beat = '1' or htrans = "11" then
+			if s_trans = "10" or s_trans = "11" then
 
 				s_ram_cs <= '1';
 				s_ram_we <= '1';
@@ -492,7 +490,7 @@ begin
 
 				when "000" =>
 
-					case haddr(1 downto 0) is
+					case s_addr(1 downto 0) is
 						when "00"   => s_ram_wstrb <= "0001";
 						when "01"   => s_ram_wstrb <= "0010";
 						when "10"   => s_ram_wstrb <= "0100";
@@ -502,7 +500,7 @@ begin
 
 				when "001" =>
 
-					case haddr(1 downto 0) is
+					case s_addr(1 downto 0) is
 						when "00"   => s_ram_wstrb <= "0011";
 						when "10"   => s_ram_wstrb <= "1100";
 						when others => s_ram_wstrb <= "0000";
@@ -520,7 +518,7 @@ begin
 
 		elsif ((state_current = RD_WAIT) or (state_current = RD_BURST))and s_is_ram = '1' then
 
-			if s_first_beat = '1' or htrans = "11" then
+			if s_trans = "10" or s_trans = "11" then
 
 				s_ram_cs <= '1';
 
@@ -537,7 +535,8 @@ begin
 		state_current,
 		s_is_fifo_in,
 		s_is_fifo_out,
-		hwrite,
+		s_trans,
+		s_write,
 		hwdata,
 		s_fifo_in_ready,
 		s_fifo_out_valid,
@@ -563,7 +562,7 @@ begin
 
 		if state_current = WR_BURST and s_is_fifo_in = '1' and s_write = '1' then
 
-			if s_first_beat = '1' or htrans = "11" then
+			if s_trans = "10" or s_trans = "11" then
 
 				if s_fifo_in_ready='1' then
 
@@ -585,7 +584,7 @@ begin
 
 		if state_current = RD_BURST and s_is_fifo_out = '1' and s_write = '0' then
 
-			if s_first_beat = '1' or htrans = "11" then
+			if s_trans = "10" or s_trans = "11" then
 				if s_fifo_out_valid='1' then
 
 					s_fifo_out_ready <= '1';
@@ -608,7 +607,6 @@ begin
 	----------------------------------------------------------------------
 	ahb_response_proc : process(
 		state_current,
-		htrans,
 		s_is_ram,
 		s_ram_rdata,
 		s_is_reg,
@@ -616,7 +614,7 @@ begin
 		s_is_fifo_out,
 		s_fifo_out_data,
 		s_is_test_error,
-		s_dec_error,
+		s_is_dec_error,
 		s_fifo_error
 	)
 	begin
@@ -634,7 +632,7 @@ begin
 			s_resp <= '1';
 		elsif s_is_test_error = "111" then
 			s_resp <= '1';
-		elsif s_dec_error = '1' then
+		elsif s_is_dec_error = '1' then
 			s_resp <= '1';
 		elsif s_fifo_error = '1' then
 			s_resp <= '1';

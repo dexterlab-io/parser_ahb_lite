@@ -1,6 +1,6 @@
 # DexterLab AHB-LITE Testbench Architecture
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document describes the verification architecture used for the DexterLab AHB-LITE backend.
 
@@ -28,6 +28,8 @@ Response Verification
 
 and is intended to support both development and regression testing.
 
+Version 1.1.0 reflects the current parser-driven AHB-LITE execution architecture and its standardized multibeat transfer model.
+
 ---
 
 # 1. Verification Objectives
@@ -40,6 +42,8 @@ Protocol Compliance
 HTRANS Generation
 
 Address Sequencing
+
+Parser/Backend Ownership Verification
 
 Response Generation
 
@@ -188,9 +192,9 @@ Command Creation
 
 Command Injection
 
-Length Configuration
+Parser-Style Address Generation
 
-Address Generation
+Length Configuration
 
 Expected Result Generation
 ```
@@ -291,6 +295,8 @@ Responsibilities:
 
 ```text
 Address Verification
+
+Address Ownership Verification
 
 Data Verification
 
@@ -410,6 +416,8 @@ Transfer Ordering
 
 Address Progression
 
+Parser Ownership Verification
+
 Beat Count
 
 Completion Timing
@@ -480,6 +488,8 @@ WRAP_CHECK
 ```
 
 The Parser supplies the wrap sequence.
+
+The backend must execute the supplied sequence without modification.
 
 Example:
 
@@ -571,6 +581,8 @@ Validation includes:
 Per-Beat Progress Tracking
 
 Per-Beat Retry Handling
+
+Per-Beat Completion Tracking
 
 Transfer Recovery
 ```
@@ -738,6 +750,8 @@ FIFO Operations
 
 WRAP Operations
 
+Address Ownership Validation
+
 Slave Errors
 
 Timeout Conditions
@@ -854,6 +868,8 @@ HTRANS Sequencing
 
 Parser-Generated Address Progression
 
+Parser/Backend Ownership Verification
+
 BURST Operations
 
 FIFO Operations
@@ -872,6 +888,8 @@ Command Completion
 ```
 
 and provides a deterministic framework for regression testing and protocol validation of the DexterLab AHB-LITE backend.
+
+Version 1.1.0 validates the parser-driven AHB-LITE execution model and ensures that supplied address sequences are executed without backend-generated address modification.
 
 ---
 

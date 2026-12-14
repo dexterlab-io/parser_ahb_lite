@@ -1,6 +1,6 @@
 # DexterLab AHB-Lite Backend
 
-Version: 1.0.0
+Version: 1.1.0
 
 Release Date: TBD
 
@@ -14,7 +14,7 @@ Stable
 
 # Overview
 
-This release introduces the first public version of the DexterLab AHB-Lite backend.
+This release documents the current stable implementation of the DexterLab AHB-Lite backend.
 
 The backend implements the AHB-Lite execution layer of the DexterLab architecture and provides full compatibility with the DexterLab command model.
 
@@ -23,6 +23,8 @@ The implementation supports the complete DexterLab command set, timeout detectio
 Unlike the AHB-FULL backend, the AHB-Lite backend does not support native burst classification through HBURST signaling.
 
 All multibeat operations are executed using standard AHB-Lite transfer sequencing with parser-generated address progression.
+
+Version 1.1.0 preserves the parser-driven address generation model and standardized AHB-Lite transfer execution architecture used throughout the DexterLab ecosystem.
 
 ---
 
@@ -42,6 +44,12 @@ BURST Operations
 FIFO Operations
 
 WRAP Operations
+
+Parser-Generated Address Progression
+
+Per-Beat Transfer Tracking
+
+Per-Beat Wait-State Handling
 
 Timeout Detection
 
@@ -114,27 +122,121 @@ Address progression is always supplied by the DexterLab Parser.
 
 The backend does not generate burst addresses internally.
 
+Parser-generated command semantics define the address pattern while the backend provides protocol-compliant transfer execution.
+
+---
+
+# Address Ownership
+
+A fundamental architectural rule is:
+
+```text
+Parser
+    ↓
+Address Generation
+
+Backend
+    ↓
+Protocol Execution
+```
+
+The backend does not generate:
+
+```text
+Burst Addresses
+
+FIFO Addresses
+
+WRAP Addresses
+```
+
+internally.
+
+Examples:
+
+Incrementing sequence:
+
+```text
+Addr0
+
+Addr1
+
+Addr2
+
+Addr3
+```
+
+FIFO sequence:
+
+```text
+Addr
+
+Addr
+
+Addr
+
+Addr
+```
+
+WRAP sequence:
+
+```text
+Addr0
+
+Addr1
+
+Addr2
+
+Addr3
+
+Wrap
+
+Addr0
+```
+
+All address progression is supplied by the Parser.
+
+The backend validates received address information but never modifies parser-generated address progression.
+
 ---
 
 # Wait-State Handling
 
-Wait-state handling is performed on a per-beat basis.
+The backend supports wait states on every transfer beat.
+
+Example:
+
+```text
+Beat 0
+    |
+    +--> Wait State
+
+Beat 1
+    |
+    +--> Wait State
+
+Beat 2
+    |
+    +--> Wait State
+```
 
 Characteristics:
 
 ```text
-Wait State on Beat 0
+Per-Beat Acceptance
 
-Wait State on Beat 1
+Per-Beat Progress Tracking
 
-Wait State on Beat 2
+Per-Beat Completion Handling
 
-...
-
-Wait State on Beat N
+Per-Beat Recovery
 ```
 
-Each transfer advances only after the current beat has been accepted.
+Transactions advance only after:
+
+```text
+HREADY = 1
+```
 
 ---
 
@@ -196,14 +298,20 @@ This allows safe operation even when commands originate from custom hardware mas
 
 The backend includes a global timeout supervisor.
 
-Monitored conditions include:
+Monitored conditions:
 
 ```text
 Read Transactions
 
 Write Transactions
 
-Multibeat Progress
+Multibeat Transfers
+
+FIFO Operations
+
+WRAP Operations
+
+Per-Beat Transfer Progress
 
 Slave Responsiveness
 ```
@@ -233,6 +341,36 @@ DexterLab AHB-Lite Integration Guide.md
 ```
 
 for complete architectural and protocol information.
+
+---
+
+# Summary
+
+This release documents the stable parser-driven implementation of the DexterLab AHB-Lite backend.
+
+Key characteristics include:
+
+```text
+Parser-Generated Address Progression
+
+AHB-Lite NONSEQ / SEQ Execution
+
+Per-Beat Transfer Tracking
+
+Per-Beat Wait-State Handling
+
+Timeout Supervision
+
+Defensive Validation
+
+Standardized Response Generation
+
+Deterministic Command Completion
+
+Protocol-Compliant Operation
+```
+
+Version 1.1.0 documents the parser-driven AHB-Lite architecture in which command semantics and address progression remain externally generated while the backend provides deterministic protocol execution, timeout supervision, validation, and response handling.
 
 ---
 

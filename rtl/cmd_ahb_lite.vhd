@@ -7,7 +7,7 @@
 -- ======================================================================
 --  File: cmd_ahb_lite.vhd
 --  Author: Dexter
---  Date: 2026-11-19
+--  Date: 2026-12-12
 --  Version: 1.0
 -- ======================================================================
 
@@ -67,13 +67,11 @@ architecture rtl of cmd_ahb_lite is
     signal s_burst_kind : t_burst_kind := BK_SINGLE;
 
     signal s_cmd_id_cur : std_logic_vector(C_ID_WIDTH-1 downto 0) := (others => '0');
-    signal s_addr_cur   : std_logic_vector(C_ADDR_WIDTH-1 downto 0) := (others => '0');
     signal s_addr_start : std_logic_vector(C_ADDR_WIDTH-1 downto 0) := (others => '0');
 
     signal s_data_cur   : std_logic_vector(C_DATA_WIDTH-1 downto 0) := (others => '0');
 
     signal s_burst_len_cur : integer range 1 to 256 := 1;
-    signal s_burst_index   : integer range 0 to 255 := 0;
 
     type t_burst_buf is array (0 to 255)
         of std_logic_vector(C_DATA_WIDTH-1 downto 0);
@@ -125,18 +123,32 @@ architecture rtl of cmd_ahb_lite is
 
     signal s_hwdata : std_logic_vector(C_DATA_WIDTH-1 downto 0) := (others => '0');
 
+    --------------------------------------------------------------------
+    -- Refactoring new signals declaration
+    --------------------------------------------------------------------
+	signal s_addr_phase_addr	: std_logic_vector(C_ADDR_WIDTH-1 downto 0) := (others => '0');
+	signal s_addr_phase_idx		: integer range 0 to 255 := 0;
+
+	signal s_data_phase_addr	: std_logic_vector(C_ADDR_WIDTH-1 downto 0) := (others => '0');
+	signal s_data_phase_idx		: integer range 0 to 255 := 0;
+
+    signal s_resp : std_logic_vector(1 downto 0) := "00";
+
+
 begin
 
     haddr  <= s_haddr;
     htrans <= s_htrans;
     hwrite <= s_hwrite;
     hsize  <= s_hsize;
-    --hburst <= s_hburst;
+--    hburst <= s_hburst;
     hprot  <= s_hprot;
 
     hwdata <= s_hwdata;
 
     ready  <= s_ready_reg;
+
+    s_resp <= '0' & hresp;
 
     --------------------------------------------------------------------
     -- Boundary check
@@ -203,14 +215,9 @@ begin
         elsif (addr_int mod beat_bytes) /= 0 then
             s_burst_check_ok <= '0';
         elsif cmd.cmd_wrap = '1' then
-            if not (burst_len_live = 2 or
-                    burst_len_live = 4 or
+            if not (burst_len_live = 4 or
                     burst_len_live = 8 or
-                    burst_len_live = 16 or
-                    burst_len_live = 32 or
-                    burst_len_live = 64 or
-                    burst_len_live = 128 or
-                    burst_len_live = 256) then
+                    burst_len_live = 16) then
                 s_burst_check_ok <= '0';
             else
                 s_burst_check_ok <= '1';
@@ -333,26 +340,22 @@ begin
 
 
 	--------------------------------------------------------------------
-	-- PROCESSO 2: Latch parametri comando + READ/WRITE data (VERSIONE FINALE)
+	-- PROCESSO 2: Command Context Latch
 	--------------------------------------------------------------------
-	fsm_sync_data_proc : process(clk, resetn)
+	cmd_latch_proc : process(clk, resetn)
 		variable v_len        : integer;
 		variable beat_bytes   : integer;
 		variable wrap_mask    : unsigned(C_ADDR_WIDTH-1 downto 0);
 		variable wrap_base_u  : unsigned(C_ADDR_WIDTH-1 downto 0);
 		variable addr_u       : unsigned(C_ADDR_WIDTH-1 downto 0);
-		variable offset       : integer;
-		variable next_addr    : unsigned(C_ADDR_WIDTH-1 downto 0);
 	begin
 		if resetn = '0' then
 
 			s_cmd_id_cur    <= (others => '0');
-			s_addr_cur      <= (others => '0');
 			s_addr_start    <= (others => '0');
 			s_data_cur      <= (others => '0');
 
 			s_burst_len_cur <= 1;
-			s_burst_index   <= 0;
 			s_burst_buf_cur <= (others => (others => '0'));
 
 			s_cmd_is_write  <= '0';
@@ -362,11 +365,6 @@ begin
 			s_wrap_size     <= 0;
 			s_wrap_base     <= (others => '0');
 			s_start_offset  <= 0;
-
-			s_rd_valid <= '0';
-			s_rd_last  <= '0';
-			s_rd_data  <= (others => '0');
-			s_rd_id    <= (others => '0');
 
 		elsif rising_edge(clk) then
 
@@ -391,9 +389,7 @@ begin
 					s_cmd_is_write <= cmd.cmd_write;
 					s_cmd_id_cur   <= std_logic_vector(cmd.cmd_id);
 					s_addr_start   <= std_logic_vector(cmd.cmd_addr);
-					s_addr_cur     <= std_logic_vector(cmd.cmd_addr);
 					s_data_cur     <= cmd.cmd_data(0);
-					s_burst_index  <= 0;
 
 					s_burst_buf_cur <= (others => (others => '0'));
 					if v_len > 1 then
@@ -431,106 +427,218 @@ begin
 				end if;
 			end if;
 
+		end if;
+	end process;
+
+	addr_phase_proc : process(clk, resetn)
+
+		variable offset     : integer;
+		variable next_addr  : unsigned(C_ADDR_WIDTH-1 downto 0);
+
+	begin
+
+		if resetn = '0' then
+
+			s_addr_phase_addr <= (others => '0');
+			s_addr_phase_idx  <= 0;
+
+		elsif rising_edge(clk) then
+
 			----------------------------------------------------------------
-			-- READ burst (solo se OKAY) — SENZA FIFO
+			-- Init command
 			----------------------------------------------------------------
-			s_rd_valid <= '0';
-			s_rd_last  <= '0';
+			if state_current = idle and valid = '1' and s_ready = '1' then
 
-			if state_current = rd_data and hready = '1' then
+				if s_4k_check_ok = '1' and
+				s_burst_check_ok = '1' and
+				s_wstrb_ok = '1' then
 
-				if hresp = '0' then
-					s_rd_valid <= '1';
-					if s_burst_index = s_burst_len_cur - 1 then
-						s_rd_last <= '1';
-					end if;
-
-					s_rd_data <= hrdata;
-					s_rd_id   <= s_cmd_id_cur;
-
-					if s_burst_len_cur > 1 and s_burst_index < s_burst_len_cur - 1 then
-
-						case s_burst_kind is
-							when BK_SINGLE =>
-								null;
-
-							when BK_FIFO =>
-								null;
-
-							when BK_INCR =>
-								next_addr := unsigned(s_addr_cur) +
-											to_unsigned(s_beat_bytes, C_ADDR_WIDTH);
-								s_addr_cur <= std_logic_vector(next_addr);
-
-							when BK_WRAP =>
-								offset := s_start_offset + (s_burst_index + 1) * s_beat_bytes;
-
-								if s_wrap_size > 0 then
-									offset := offset mod s_wrap_size;
-								else
-									offset := 0;
-								end if;
-
-								next_addr := unsigned(s_wrap_base) +
-											to_unsigned(offset, C_ADDR_WIDTH);
-
-								s_addr_cur <= std_logic_vector(next_addr);
-						end case;
-
-						s_burst_index <= s_burst_index + 1;
-					end if;
+					s_addr_phase_addr <= std_logic_vector(cmd.cmd_addr);
+					s_addr_phase_idx  <= 0;
 
 				end if;
+
 			end if;
 
 			----------------------------------------------------------------
-			-- WRITE burst (solo se OKAY) — CON FIFO
+			-- First address accepted
 			----------------------------------------------------------------
-			if state_current = wr_data and hready = '1' then
+			if (state_current = wr_addr or state_current = rd_addr) and
+			hready = '1' then
 
-				if hresp = '0' then
+				if s_burst_len_cur > 1 then
 
-					-- avanzamento indirizzo
-					if s_burst_len_cur > 1 and s_burst_index < s_burst_len_cur - 1 then
+					case s_burst_kind is
 
-						case s_burst_kind is
-							when BK_SINGLE =>
-								null;
+						when BK_INCR =>
 
-							when BK_FIFO =>
-								null;
+							next_addr :=
+								unsigned(s_addr_phase_addr) +
+								to_unsigned(s_beat_bytes, C_ADDR_WIDTH);
 
-							when BK_INCR =>
-								next_addr := unsigned(s_addr_cur) +
-											to_unsigned(s_beat_bytes, C_ADDR_WIDTH);
-								s_addr_cur <= std_logic_vector(next_addr);
+							s_addr_phase_addr <= std_logic_vector(next_addr);
 
-							when BK_WRAP =>
-								offset := s_start_offset + (s_burst_index + 1) * s_beat_bytes;
+						when BK_WRAP =>
 
-								if s_wrap_size > 0 then
-									offset := offset mod s_wrap_size;
-								else
-									offset := 0;
-								end if;
+							offset := s_start_offset + s_beat_bytes;
 
-								next_addr := unsigned(s_wrap_base) +
-											to_unsigned(offset, C_ADDR_WIDTH);
+							if s_wrap_size > 0 then
+								offset := offset mod s_wrap_size;
+							end if;
 
-								s_addr_cur <= std_logic_vector(next_addr);
-						end case;
+							next_addr :=
+								unsigned(s_wrap_base) +
+								to_unsigned(offset, C_ADDR_WIDTH);
 
-						s_burst_index <= s_burst_index + 1;
-					end if;
+							s_addr_phase_addr <= std_logic_vector(next_addr);
+
+						when others =>
+							null;
+
+					end case;
+
+					s_addr_phase_idx <= 1;
+
+				end if;
+
+			end if;
+
+			----------------------------------------------------------------
+			-- Remaining address phases
+			----------------------------------------------------------------
+			if (state_current = wr_data or state_current = rd_data) and
+			hready = '1' then
+
+				if s_burst_len_cur > 1 and
+				s_addr_phase_idx < s_burst_len_cur - 1 then
+
+					case s_burst_kind is
+
+						when BK_INCR =>
+
+							next_addr :=
+								unsigned(s_addr_phase_addr) +
+								to_unsigned(s_beat_bytes, C_ADDR_WIDTH);
+
+							s_addr_phase_addr <= std_logic_vector(next_addr);
+
+						when BK_WRAP =>
+
+							offset :=
+								s_start_offset +
+								(s_addr_phase_idx + 1) * s_beat_bytes;
+
+							if s_wrap_size > 0 then
+								offset := offset mod s_wrap_size;
+							else
+								offset := 0;
+							end if;
+
+							next_addr :=
+								unsigned(s_wrap_base) +
+								to_unsigned(offset, C_ADDR_WIDTH);
+
+							s_addr_phase_addr <= std_logic_vector(next_addr);
+
+						when others =>
+							null;
+
+					end case;
+
+					s_addr_phase_idx <= s_addr_phase_idx + 1;
 
 				end if;
 
 			end if;
 
 		end if;
+
 	end process;
 
-    --------------------------------------------------------------------
+	data_phase_proc : process(clk, resetn)
+	begin
+
+		if resetn = '0' then
+
+			s_data_phase_addr <= (others => '0');
+			s_data_phase_idx  <= 0;
+
+		elsif rising_edge(clk) then
+
+			------------------------------------------------------------
+			-- Init command
+			------------------------------------------------------------
+			if state_current = idle and
+			valid = '1' and
+			s_ready = '1' then
+
+				if s_4k_check_ok = '1' and
+				s_burst_check_ok = '1' and
+				s_wstrb_ok = '1' then
+
+					s_data_phase_addr <= std_logic_vector(cmd.cmd_addr);
+					s_data_phase_idx  <= 0;
+
+				end if;
+
+			end if;
+
+			------------------------------------------------------------
+			-- Data phase completed
+			------------------------------------------------------------
+			if (state_current = wr_data or
+				state_current = rd_data) and
+				hready = '1' and
+				s_resp = "00" then
+
+				if s_data_phase_idx < s_burst_len_cur - 1 then
+
+					s_data_phase_addr <= s_addr_phase_addr;
+					s_data_phase_idx  <= s_data_phase_idx + 1;
+
+				end if;
+
+			end if;
+
+		end if;
+
+	end process;
+
+	rd_capture_proc : process(clk, resetn)
+	begin
+
+		if resetn = '0' then
+
+			s_rd_valid <= '0';
+			s_rd_last  <= '0';
+			s_rd_data  <= (others => '0');
+			s_rd_id    <= (others => '0');
+
+		elsif rising_edge(clk) then
+
+			s_rd_valid <= '0';
+			s_rd_last  <= '0';
+
+			if state_current = rd_data and
+			hready = '1' and
+			s_resp = "00" then
+
+				s_rd_valid <= '1';
+
+				if s_data_phase_idx = s_burst_len_cur - 1 then
+					s_rd_last <= '1';
+				end if;
+
+				s_rd_data <= hrdata;
+				s_rd_id   <= s_cmd_id_cur;
+
+			end if;
+
+		end if;
+
+	end process;
+
+	--------------------------------------------------------------------
     -- PROCESSO 1: Registro di stato
     --------------------------------------------------------------------
     fsm_sync_state_proc : process(clk, resetn)
@@ -553,9 +661,9 @@ begin
 		s_burst_check_ok,
 		s_wstrb_ok,
 		s_burst_len_cur,
-		s_burst_index,
+		s_data_phase_idx,
 		hready,
-		hresp,
+		s_resp,
 		s_timeout,
 		s_timeout_recovery,
 		s_cmd_is_write
@@ -614,11 +722,11 @@ begin
 				elsif hready = '1' then
 
 					-- ERRORE BUS → errore
-					if hresp /= '0' then
+					if s_resp /= "00" then
 						state_next <= wr_resp;
 
 					-- FINE BURST OKAY → percorso OKAY
-					elsif s_burst_index = s_burst_len_cur - 1 then
+					elsif s_data_phase_idx = s_burst_len_cur - 1 then
 						state_next <= wr_resp;
 
 					end if;
@@ -648,11 +756,11 @@ begin
 				elsif hready = '1' then
 
 					-- ERRORE BUS → errore
-					if hresp /= '0' then
+					if s_resp /= "00" then
 						state_next <= rd_resp;
 
 					-- FINE BURST OKAY → percorso OKAY
-					elsif s_burst_index = s_burst_len_cur - 1 then
+					elsif s_data_phase_idx = s_burst_len_cur - 1 then
 						state_next <= rd_resp;
 
 					end if;
@@ -694,11 +802,11 @@ begin
 		state_current,
 		cmd,
 		s_cmd_is_write,
-		s_addr_cur,
+		s_addr_phase_addr,
 		s_addr_start,
 		s_burst_len_cur,
 		s_burst_kind,
-		s_burst_index,
+		s_data_phase_idx,
 		s_burst_buf_cur,
 		s_data_cur,
 		s_wstrb_ok
@@ -717,10 +825,10 @@ begin
 		-- HADDR / HSIZE base
 		----------------------------------------------------------------
 		if cmd.cmd_write = '0' then
-			v_haddr := s_addr_cur;
+			v_haddr := s_addr_phase_addr;
 			v_hsize := "010";
 		else
-			v_haddr := s_addr_cur;
+			v_haddr := s_addr_phase_addr;
 			v_hsize := "010";
 		end if;
 
@@ -766,7 +874,7 @@ begin
 
 			else
 				v_hsize := cmd.cmd_size;
-				v_haddr := s_addr_cur;
+				v_haddr := s_addr_phase_addr;
 			end if;
 		end if;
 
@@ -833,19 +941,19 @@ begin
 			when wr_data =>
 				s_hwrite <= '1';
 
-				-- SINGLE beat: nessun nuovo address phase
 				if s_burst_len_cur = 1 then
-					s_htrans <= "00"; -- IDLE
+					s_htrans <= "00";
+				elsif s_data_phase_idx < s_burst_len_cur - 1 then
+					s_htrans <= "11";
 				else
-					-- MULTIBEAT: beat successivi → SEQ
-					s_htrans <= "11"; -- SEQ
+					s_htrans <= "00";
 				end if;
 
 				-- Dato write
 				if s_burst_len_cur = 1 then
 					s_hwdata <= s_data_cur;
 				else
-					s_hwdata <= s_burst_buf_cur(s_burst_index);
+					s_hwdata <= s_burst_buf_cur(s_data_phase_idx);
 				end if;
 
 			----------------------------------------------------------------
@@ -868,9 +976,11 @@ begin
 				s_hwrite <= '0';
 
 				if s_burst_len_cur = 1 then
-					s_htrans <= "00"; -- nessun nuovo address phase
+					s_htrans <= "00";
+				elsif s_data_phase_idx < s_burst_len_cur - 1 then
+					s_htrans <= "11";
 				else
-					s_htrans <= "11"; -- SEQ
+					s_htrans <= "00";
 				end if;
 
 			----------------------------------------------------------------
@@ -936,7 +1046,7 @@ begin
 			s_cmd_is_write = '1' and
 			s_burst_len_cur = 1 and
 			hready = '1' and
-			hresp = '0' then
+			s_resp = "00" then
 
 				s_wr_valid <= '1';
 				s_wr_last  <= '1';
@@ -950,18 +1060,18 @@ begin
 				s_cmd_is_write = '1' and
 				s_burst_len_cur > 1 and
 				hready = '1' and
-				hresp = '0' then
+				s_resp = "00" then
 
 				s_wr_valid <= '1';
 
-				if s_burst_index = s_burst_len_cur - 1 then
+				if s_data_phase_idx = s_burst_len_cur - 1 then
 					s_wr_last <= '1';
 				else
 					s_wr_last <= '0';
 				end if;
 
 				-- dato corrente di burst
-				s_wr_data <= s_burst_buf_cur(s_burst_index);
+				s_wr_data <= s_burst_buf_cur(s_data_phase_idx);
 				s_wr_id   <= s_cmd_id_cur;
 
 			end if;
@@ -1008,8 +1118,8 @@ begin
 
 				s_err_code <= std_logic_vector(to_unsigned(52,8));
 
-				s_err_addr <= s_addr_cur;
-				s_err_beat <= std_logic_vector(to_unsigned(s_burst_index,8));
+				s_err_addr <= s_data_phase_addr;
+				s_err_beat <= std_logic_vector(to_unsigned(s_data_phase_idx,8));
 				s_err_id   <= s_cmd_id_cur;
 
 			------------------------------------------------------------
@@ -1072,15 +1182,21 @@ begin
 			------------------------------------------------------------
 			elsif (state_current = wr_data or state_current = rd_data) and
 				hready = '1' and
-				hresp /= '0' then
+				s_resp /= "00" then
 
-				s_err_addr <= s_haddr;
-				s_err_beat <= std_logic_vector(to_unsigned(s_burst_index,8));
+				s_err_addr <= s_data_phase_addr;
+				s_err_beat <= std_logic_vector(to_unsigned(s_data_phase_idx,8));
 				s_err_id   <= s_cmd_id_cur;
 
-				case hresp is
-					when '1' =>
+				case s_resp is
+					when "01" =>
 						s_err_code <= std_logic_vector(to_unsigned(49,8));
+
+					when "10" =>
+						s_err_code <= std_logic_vector(to_unsigned(50,8));
+
+					when "11" =>
+						s_err_code <= std_logic_vector(to_unsigned(51,8));
 
 					when others =>
 						s_err_code <= std_logic_vector(to_unsigned(48,8));
@@ -1091,13 +1207,13 @@ begin
 			------------------------------------------------------------
 			elsif (state_current = wr_data or state_current = rd_data) and
 				hready = '1' and
-				hresp = '0' and
-				s_burst_index = s_burst_len_cur - 1 then
+				s_resp = "00" and
+				s_data_phase_idx  = s_burst_len_cur - 1 then
 
 				s_err_code <= std_logic_vector(to_unsigned(48,8));
 
-				s_err_addr <= s_haddr;
-				s_err_beat <= std_logic_vector(to_unsigned(s_burst_index,8));
+				s_err_addr <= s_data_phase_addr;
+				s_err_beat <= std_logic_vector(to_unsigned(s_data_phase_idx ,8));
 				s_err_id   <= s_cmd_id_cur;
 
 			end if;

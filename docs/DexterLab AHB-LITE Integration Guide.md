@@ -1,6 +1,6 @@
 # DexterLab AHB-LITE Integration Guide
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document provides guidelines for integrating the DexterLab AHB-LITE backend into AHB-LITE based systems.
 
@@ -16,6 +16,8 @@ It covers:
 - Verification recommendations
 
 The backend is designed to integrate cleanly into FPGA designs, SoC architectures, embedded systems, and verification environments while maintaining full compatibility with the DexterLab command architecture.
+
+Version 1.1.0 preserves the parser-driven address generation model and standardized AHB-LITE transfer execution architecture.
 
 ---
 
@@ -45,14 +47,26 @@ Parser
 Parser
     Address Generation
 
+Parser
+    FIFO Sequencing
+
+Parser
+    WRAP Sequencing
+
 Backend
     Protocol Execution
+
+Backend
+    Defensive Validation
 
 Backend
     Timeout Handling
 
 Backend
     Response Generation
+
+Backend
+    Command Completion
 ```
 
 The backend executes the supplied transaction sequence but does not generate addresses internally.
@@ -60,6 +74,8 @@ The backend executes the supplied transaction sequence but does not generate add
 ---
 
 # 1.1 Supported Command Sources
+
+The backend validates received command information but does not alter parser-generated address progression.
 
 The backend is designed to support multiple command sources.
 
@@ -315,6 +331,8 @@ Stable Decode Logic
 
 # 7. Address Progression Ownership
 
+The backend executes the supplied sequence exactly as received and performs no local address generation.
+
 A key integration concept is address ownership.
 
 The Parser owns all address progression.
@@ -418,6 +436,8 @@ WRAP16
 ```
 
 at the protocol level.
+
+All multibeat command classes share the same AHB-LITE execution model regardless of parser-level semantics.
 
 ---
 
@@ -545,6 +565,9 @@ Addr0
 
 The backend simply executes the supplied sequence.
 
+No WRAP address generation logic exists inside the backend.
+
+
 ---
 
 # 13. Wait-State Integration
@@ -575,6 +598,8 @@ Per-Beat Progress Tracking
 Per-Beat Stall Handling
 
 Per-Beat Completion Detection
+
+Per-Beat Recovery
 ```
 
 System integration should therefore consider slaves that may stall continuously during multibeat transfers.
@@ -607,6 +632,8 @@ Wait-State Handling
 Permanent Stall Conditions
 
 Timeout Recovery
+
+Per-Beat Transfer Progress
 ```
 
 ---
@@ -732,6 +759,10 @@ Before deployment verify:
 
 [ ] WRAP Operations Verified
 
+[ ] Address Progression Verified
+
+[ ] Defensive Validation Verified
+
 [ ] Response Routing Verified
 
 [ ] Timeout Detection Verified
@@ -784,6 +815,8 @@ Parser-Owned Address Generation
 
 Protocol-Compliant AHB-LITE Execution
 
+Per-Beat Transfer Tracking
+
 Per-Beat Wait-State Handling
 
 Global Timeout Supervision
@@ -793,9 +826,12 @@ Defensive Validation
 Standardized Response Architecture
 
 Deterministic Command Completion
+
 ```
 
 while supporting both the standard DexterLab Parser flow and custom hardware command sources.
+
+Version 1.1.0 preserves the parser-driven execution architecture used throughout the DexterLab AHB-LITE backend and integration model.
 
 ---
 

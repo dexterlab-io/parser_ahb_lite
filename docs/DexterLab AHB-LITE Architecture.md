@@ -1,6 +1,6 @@
 # DexterLab AHB-LITE Architecture
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document describes the internal architecture of the DexterLab AHB-LITE backend.
 
@@ -9,6 +9,8 @@ The AHB-LITE backend translates protocol-independent DexterLab commands into pro
 Unlike the AHB-FULL backend, the AHB-LITE backend does not implement HBURST-based burst classification and does not generate address progression internally.
 
 All address sequencing is supplied by the DexterLab Parser.
+
+Version 1.1.0 preserves the parser-driven execution model used throughout the AHB-LITE backend architecture.
 
 The backend is fully synchronous and operates within a single clock domain.
 
@@ -87,6 +89,8 @@ Timeout Supervision
 Response Generation
 
 Error Reporting
+
+Defensive Validation
 ```
 
 The Parser remains responsible for command semantics and address progression.
@@ -175,6 +179,8 @@ Addr0
 
 All sequences are generated before reaching the backend.
 
+The backend validates received address information but does not alter parser-generated address progression.
+
 ---
 
 # 4. Architecture Blocks
@@ -249,6 +255,8 @@ Beat Tracking
 HTRANS Generation
 
 Transfer Completion Tracking
+
+Wait-State Tracking
 ```
 
 Unlike AHB-FULL:
@@ -358,7 +366,7 @@ Responsibilities:
 ```text
 Transfer Monitoring
 
-Progress Monitoring
+Per-Beat Progress Monitoring
 
 Timeout Detection
 
@@ -539,6 +547,8 @@ Transfer Tracking
 
 # 8. Data Path
 
+Address progression remains externally supplied by the Parser.
+
 The primary data path contains:
 
 ```text
@@ -670,6 +680,8 @@ Command Execution
 
 Protocol Translation
 
+Parser-Generated Address Progression
+
 Per-Beat Transfer Management
 
 Timeout Supervision
@@ -682,6 +694,8 @@ Command Completion Tracking
 ```
 
 while leaving command semantics and address progression entirely under the control of the DexterLab Parser.
+
+Version 1.1.0 preserves the parser-driven address generation model and AHB-LITE transaction sequencing architecture used throughout the DexterLab ecosystem.
 
 ---
 

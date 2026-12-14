@@ -54,6 +54,7 @@ architecture tb of tb_ahb_lite is
 		cmd_lock	=> '0',
 		cmd_cache	=> (others => '0'),
 		cmd_qos			=> (others => '0'),
+		cmd_region		=> (others => '0'),
 		cmd_err_code	=> (others => '0')
     );
 
@@ -96,6 +97,7 @@ architecture tb of tb_ahb_lite is
 		cmd_lock	=> '0',
 		cmd_cache	=> (others => '0'),
 		cmd_qos			=> (others => '0'),
+		cmd_region		=> (others => '0'),
 		cmd_err_code	=> (others => '0')
     );
 

@@ -1,12 +1,14 @@
 # DexterLab AHB-LITE Address Map Guidelines
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document provides recommended guidelines for defining address maps used with the DexterLab AHB-LITE backend.
 
 The backend itself does not impose a specific address-map structure.
 
 Address allocation remains the responsibility of the system integrator.
+
+Version 1.1.0 reflects the current AHB-LITE backend architecture and its parser-driven address sequencing model.
 
 The recommendations in this document help ensure correct operation of:
 
@@ -343,6 +345,8 @@ The backend executes the sequence exactly as received.
 
 The DexterLab Parser performs semantic validation before commands reach the backend.
 
+The backend validates the received address sequence but does not modify parser-generated address progression.
+
 Examples include:
 
 ```text
@@ -454,6 +458,8 @@ Long-Term Maintainability
 ```
 
 while supporting the complete DexterLab command architecture.
+
+Version 1.1.0 preserves the parser-driven address generation model used by the AHB-LITE backend.
 
 ---
 

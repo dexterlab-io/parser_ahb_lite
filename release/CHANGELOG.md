@@ -4,6 +4,177 @@ Changelog
 
 ---
 
+# [1.1.0] - Stable Documentation Alignment Release
+
+## Changed
+
+### Architecture Documentation Alignment
+
+Standardized documentation across the complete AHB-Lite suite around the parser-driven execution model:
+
+```text
+Parser
+    Address Generation
+
+Parser
+    Command Semantics
+
+Backend
+    Protocol Execution
+```
+
+Documentation now consistently identifies the Parser as the authoritative source of all address progression.
+
+---
+
+### Address Ownership Clarification
+
+Clarified throughout the documentation that:
+
+```text
+Incrementing Sequences
+
+FIFO Sequences
+
+WRAP Sequences
+```
+
+are generated externally by the DexterLab Parser.
+
+The backend:
+
+```text
+Executes Address Sequences
+
+Validates Address Information
+
+Does Not Generate Addresses
+
+Does Not Modify Parser Progression
+```
+
+---
+
+### Transfer Execution Documentation
+
+Standardized description of multibeat execution:
+
+```text
+Beat 0 -> NONSEQ
+
+Beat N -> SEQ
+```
+
+Applied consistently across:
+
+```text
+BURST Operations
+
+FIFO Operations
+
+WRAP Operations
+```
+
+---
+
+### Wait-State Documentation
+
+Standardized terminology across all documents:
+
+```text
+Per-Beat Progress Tracking
+
+Per-Beat Acceptance
+
+Per-Beat Completion Tracking
+
+Per-Beat Recovery
+```
+
+---
+
+### Timeout Documentation
+
+Clarified timeout supervision behavior:
+
+```text
+Read Transactions
+
+Write Transactions
+
+Multibeat Transfers
+
+FIFO Operations
+
+WRAP Operations
+
+Per-Beat Transfer Progress
+
+Slave Responsiveness
+```
+
+---
+
+### Verification Documentation
+
+Expanded verification descriptions to include:
+
+```text
+Address Ownership Verification
+
+Parser Ownership Verification
+
+Per-Beat Completion Tracking
+
+Multibeat Progress Validation
+```
+
+---
+
+### Simulation Documentation
+
+Updated:
+
+```text
+sim_ghdl.md
+
+sim_vivado.md
+```
+
+to reflect:
+
+```text
+Parser-Driven Address Progression
+
+Address Ownership Validation
+
+AHB-Lite Transfer Sequencing
+
+Per-Beat Wait-State Handling
+
+Timeout Verification
+```
+
+---
+
+### README Alignment
+
+Updated project overview documentation to consistently describe:
+
+```text
+Parser-Generated Address Progression
+
+AHB-Lite NONSEQ / SEQ Execution
+
+Per-Beat Transfer Tracking
+
+Defensive Validation
+
+Deterministic Command Completion
+```
+
+---
+
 # [1.0.0] - Initial Release
 
 ## Added
@@ -81,6 +252,7 @@ rsp_err_code
 
 rsp_err_addr
 rsp_err_beat
+
 rsp_err_id
 
 rsp_end_cmd

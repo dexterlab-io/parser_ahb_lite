@@ -1,6 +1,6 @@
 # DexterLab AHB-LITE Error Model
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document defines the error model implemented by the DexterLab AHB-LITE backend.
 
@@ -26,6 +26,8 @@ rsp_end_cmd
 ```
 
 The objective is to provide deterministic, traceable, and backend-independent error reporting.
+
+Version 1.1.0 preserves the parser-driven execution architecture of the AHB-LITE backend while maintaining deterministic error reporting across all supported command types.
 
 ---
 
@@ -53,7 +55,7 @@ Command Validation
 
 Transaction Execution
 
-Address Validation
+Address Sequence Validation
 
 Protocol Execution
 
@@ -69,6 +71,8 @@ All detected failures are translated into the standard DexterLab error model.
 # 1.1 Parser Validation and Backend Validation
 
 The DexterLab Parser performs semantic validation before commands are delivered to the backend.
+
+The backend validates the received address sequence but does not modify parser-generated address progression.
 
 Typical Parser-side validation includes:
 
@@ -261,13 +265,13 @@ Burst-related failures detected by backend validation.
 Examples:
 
 ```text
-Illegal Burst Length
+Illegal Command Length
 
-Invalid Burst Parameters
+Invalid Multibeat Parameters
 
-Unsupported Burst Configuration
+Unsupported Command Configuration
 
-Malformed Burst Sequence
+Malformed Address Sequence
 ```
 
 Detection point:
@@ -300,6 +304,8 @@ Illegal Boundary Crossing
 Invalid Address Progression
 
 Out-of-Range Access
+
+Parser/Backend Address Sequence Mismatch
 ```
 
 Detection point:
@@ -436,6 +442,8 @@ Slave Not Responding
 Infinite Stall Condition
 
 Transfer Deadlock
+
+Multibeat Progress Stalled
 ```
 
 Detection point:
@@ -622,25 +630,7 @@ has been generated.
 
 # 16. Error Priority
 
-When multiple failures are detected simultaneously:
-
-```text
-PROT_ERR
-
-BOUNDARY_ERR
-
-BURST_ERR
-
-WSTRB_ERR
-
-TIMEOUT
-
-SLVERR
-```
-
-Only the highest-priority error is reported.
-
-This guarantees deterministic behavior.
+When multiple failures are detected, the backend reports a single deterministic error condition.
 
 ---
 
@@ -694,6 +684,8 @@ TIMEOUT
 PROT_ERR
 
 WSTRB_ERR
+
+Address Sequence Validation
 ```
 
 Generated internally by the backend.
@@ -741,6 +733,8 @@ Timeout Conditions
 
 Boundary Violations
 
+Address Sequence Validation Failures
+
 Burst Validation Failures
 
 WRAP Validation Failures
@@ -769,6 +763,8 @@ rsp_end_cmd
 ```
 
 ensuring consistent behavior across the complete DexterLab ecosystem.
+
+Version 1.1.0 preserves the parser-driven AHB-LITE execution model while providing deterministic, protocol-aware error reporting across the complete DexterLab command architecture.
 
 ---
 

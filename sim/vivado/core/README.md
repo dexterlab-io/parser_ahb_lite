@@ -2,7 +2,7 @@
 
 DexterLab AHB-LITE Backend
 
-Version: 1.0.0
+Version: 1.1.0
 
 This document describes the recommended Vivado / XSIM simulation workflow for the DexterLab AHB-LITE backend.
 
@@ -17,6 +17,8 @@ It covers:
 - Regression testing
 
 The guide assumes a standard DexterLab verification environment and a Xilinx Vivado installation.
+
+Version 1.1.0 reflects the current parser-driven AHB-LITE execution architecture and standardized multibeat transfer model.
 
 ---
 
@@ -61,6 +63,8 @@ FIFO Operations
 
 WRAP Operations
 
+Address Ownership Verification
+
 Wait-State Handling
 
 Timeout Handling
@@ -85,7 +89,7 @@ Typical simulation hierarchy:
               |
               v
 +-----------------------------------+
-|        cmd_ahb_lite               |
+|         cmd_ahb_lite              |
 +-----------------------------------+
               |
               v
@@ -258,7 +262,7 @@ Recommended:
 ```text
 FSM State
 
-Beat Counter
+Transfer Tracking
 
 Current Address
 
@@ -292,7 +296,7 @@ HTRANS = NONSEQ
 Verify:
 
 ```text
-Address Generation
+Address Acceptance
 
 Data Integrity
 
@@ -352,6 +356,8 @@ Verify:
 ```text
 Address Progression
 
+Parser Ownership Verification
+
 Transfer Ordering
 
 Beat Count
@@ -407,6 +413,8 @@ Transfer Completion
 Correct Responses
 ```
 
+FIFO semantics originate from the Parser.
+
 ---
 
 # 9. WRAP Verification
@@ -460,6 +468,8 @@ Transfer Ordering
 
 Response Generation
 ```
+
+The backend must execute the supplied wrap sequence without modification.
 
 ---
 
@@ -576,9 +586,9 @@ Verify:
 ```text
 Per-Beat Stall Handling
 
-Retry Behavior
+Per-Beat Retry Behavior
 
-Completion Tracking
+Per-Beat Completion Tracking
 ```
 
 ---
@@ -595,6 +605,8 @@ Permanent HREADY Low
 Slave Non-Responsiveness
 
 Infinite Wait-State Conditions
+
+Multibeat Progress Stalls
 ```
 
 Expected result:
@@ -712,6 +724,8 @@ FIFO Operations
 
 WRAP Operations
 
+Address Ownership Validation
+
 Wait-State Scenarios
 
 Timeout Scenarios
@@ -806,6 +820,8 @@ WRAP Operations
 
 HTRANS Sequencing
 
+Address Ownership Verification
+
 Wait-State Handling
 
 Timeout Detection
@@ -817,7 +833,9 @@ Response Verification
 Command Completion
 ```
 
-together with waveform inspection, interactive debugging, and regression testing of the complete AHB-LITE architecture.
+Version 1.1.0 validates the parser-driven AHB-LITE execution model and ensures that supplied address sequences are executed without backend-generated address modification.
+
+Together with waveform inspection, interactive debugging, and regression testing, XSIM provides complete validation coverage for the DexterLab AHB-LITE backend.
 
 ---
 
